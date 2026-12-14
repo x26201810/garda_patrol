@@ -6,7 +6,7 @@
 const CONFIG = {
   SHEET_CSV: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSlYEnI-uANvk5a8SWtySrVA_TjYii67Y4UxiHdrTCeAx1Q7S5-3qeg9nLHUFDDqh4tIbdz07pzWbl_/pub?output=csv',
   SUMMARY: 'data/summary.json',
-  PROXY: 'https://script.google.com/macros/s/REPLACE_WITH_DEPLOYMENT_ID/exec',
+  PROXY: 'https://script.google.com/macros/s/AKfycbwVSnL4TbN7t5seJ-Ih0Fzhorxgh2w_9ax10Z-houiTNyczW4HUN0TIkSCc6EiV9mvX/exec',
 };
 
 // ---- Decision Policy constants (docs/03_decision_policy) ----------------------
