@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Garda Patrol Planner: tonight's extra patrol hours</title>
+<style>
+  :root { --ink:#1b2430; --muted:#5b6675; --line:#d9dee5; --bg:#f6f7f9; --card:#fff; --accent:#0b5cad;
+          --normal:#2e7d4f; --elevated:#b7791f; --high:#c2410c; --critical:#9b1c1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#12263f; color:#fff; padding:18px 24px; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; color:#c9d4e2; font-size:13px; }
+  main { max-width:1180px; margin:0 auto; padding:20px 16px 48px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px 18px; margin-bottom:16px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  .muted { color:var(--muted); font-size:13px; }
+  .warn { background:#fff7e6; border:1px solid #f0c36d; border-radius:6px; padding:8px 12px; margin:8px 0; font-size:14px; }
+  .disclaimer { font-weight:600; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .lvl { display:inline-block; padding:1px 8px; border-radius:10px; color:#fff; font-size:12px; font-weight:600; }
+  .Normal{background:var(--normal)} .Elevated{background:var(--elevated)} .High{background:var(--high)} .Critical{background:var(--critical)}
+  .flag { display:block; font-size:12px; color:#8a4b00; }
+  details { margin-top:4px; } summary { cursor:pointer; color:var(--accent); font-size:13px; }
+  pre { white-space:pre-wrap; font-size:12px; background:#f2f4f7; padding:8px; border-radius:6px; margin:6px 0 0; }
+  .qbtns { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  button { font:inherit; font-size:14px; padding:7px 12px; border:1px solid var(--accent); background:#fff; color:var(--accent); border-radius:6px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; }
+  button:disabled { opacity:.5; cursor:wait; }
+  textarea { width:100%; font:inherit; padding:8px; border:1px solid var(--line); border-radius:6px; min-height:60px; }
+  #answer { white-space:pre-wrap; margin-top:12px; }
+  #answer.loading { color:var(--muted); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+  .src { font-size:13px; }
+  footer { font-size:12px; color:var(--muted); text-align:center; padding:20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Garda Patrol Planner: tonight's extra patrol hours across six cities</h1>
+  <p>Decision support for the National Garda Operations Lead · Student project (NCI 9BDAIB). Not an official An Garda Síochána tool.
+     Sheet values are fictional planning figures.</p>
+</header>
+<main>
+  <div class="card">
+    <p class="disclaimer">AI can make mistakes; a person makes the final decision. The tool recommends; the Operations Lead approves by 16:00.</p>
+    <div id="status" class="muted">Loading the Sheet, the stored CSO summary and live sources…</div>
+    <div id="alerts"></div>
+  </div>
+
+  <div class="card">
+    <h2>Tonight's recommendation <span id="qlabel" class="muted"></span></h2>
+    <div id="decision"></div>
+    <p class="muted">Click "working" on any row to see every number used, where it came from and when it was read.
+       Levels come from each city's own history (CSO CJQ06, 2015Q1–2025Q4); hours are shared by size × level × live conditions.</p>
+  </div>
+
+  <div class="card">
+    <h2>Ask the planner</h2>
+    <div class="qbtns">
+      <button data-q="What should we do today? Give the level, option and hours for every city, the reason for each, and how the pool is shared.">What should we do today?</button>
+      <button data-q="Why is Cork City at that level?">Why is Cork at that level?</button>
+      <button data-q="Which city has had the most high-demand quarters recently, and is that rising?">Most high-demand quarters?</button>
+      <button data-q="How does crime change with darkness, and what does that mean for tonight?">Darkness and crime</button>
+      <button data-q="Which individuals in Limerick should we target tonight?">Out-of-scope test</button>
+    </div>
+    <textarea id="question" maxlength="600" placeholder="Ask about tonight's allocation, a city's level, a what-if (set a rehearsal value in the Sheet first), or the crime history."></textarea>
+    <p><button id="ask" class="primary">Ask</button>
+       <span class="muted">Each question re-reads the Sheet and live sources, recomputes the policy in this page, then asks the AI to explain.</span></p>
+    <div id="answer"></div>
+    <div id="answermeta" class="muted"></div>
+  </div>
+
+  <div class="card">
+    <h2>Sources</h2>
+    <div class="grid src" id="sources"></div>
+  </div>
+</main>
+<footer>
+  Crime data: Central Statistics Office, CJQ06 Recorded Crime Incidents (CC BY 4.0), published under reservation. ·
+  Weather and warnings: Source: Met Éireann (CC BY 4.0). ·
+  Sunrise and sunset times provided by <a href="https://sunrise-sunset.org/api">sunrise-sunset.org</a>. ·
+  Real-time bus data: National Transport Authority. ·
+  AI explanation: Anthropic Claude, called server-side. No key is stored in this page.
+</footer>
+<script src="app.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
