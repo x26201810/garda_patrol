@@ -9,7 +9,7 @@ const CONFIG = {
   PROXY: 'https://script.google.com/macros/s/AKfycbzLGt_re_RLRWE8GjTWrTEW80Uk6l5whaHFI6CoL2aNH-tVnWsvwpXgUqhmNqMitmo/exec',
 };
 
-// ---- Decision Policy constants (docs/03_decision_policy) ----------------------
+// ---- Decision Policy constants (docs/03_decision_policy.md, v1.0) -------------
 const LEVELS = ['Normal', 'Elevated', 'High', 'Critical'];
 const LEVEL_WEIGHT = {Normal: 1.0, Elevated: 1.2, High: 1.4, Critical: 1.6};
 const PERSISTENT_P90_LAST8 = 2;         // rule 2c
@@ -28,7 +28,7 @@ const BASE_OPTION = {
 };
 
 const POLICY_TEXT = `DECISION POLICY (summary). 1 Who: National Garda Operations Lead approves tonight's extra patrol hours by 16:00; tool recommends only; default without approval = each unit's min_hours.
-2 Numbers: projected quarterly patrol-demand (CSO groups 03,06,07,08,12,13; avg of last 8 quarters x seasonal index 2022-25) vs the unit's own percentiles 2015Q1-2025Q4: <P50 Normal(1.0), P50-P75 Elevated(1.2), P75-P90 High(1.4), >=P90 Critical(1.6). Above P90 in >=2 of last 8 quarters -> one level up. Demand weight = 6-city share of last 8 quarters x level weight x live modifiers.
+2 Numbers: projected quarterly patrol-demand (CSO groups 03,06,07,08,12,13; avg of last 8 quarters x seasonal index 2022-25) vs the unit's own percentiles 2015Q1-2025Q4: <P50 Normal(1.0), P50-P75 Elevated(1.2), P75-P90 High(1.4), >=P90 Critical(1.6). Above P90 in >=2 of last 8 quarters -> one level up. Final weight = demand share (6-city share of last 8 quarters) x level weight x live modifier x notes weight; live modifier = dark_share x dark weight + (1-dark_share) x street weight.
 3 Live: (a) Met Eireann warning for the unit's region code: Yellow no change; Orange street weight x0.5, option "Weather-support patrol"; Red -> unit fixed at min_hours, escalate to Regional Commander. (b) Darkness tonight (sunrise-sunset.org): dark weight = 1 + dark_share x slope%/100 x (tonight's night hours - quarter mean night hours); if tonight >=15 h night AND slope >=2%/h add "after-dark residential burglary patrol, sunset to sunset+3h". (c) NTA bus feed: share of city-route trips cancelled or >10 min late >=15% -> street weight x1.10 and "transport-hub dispersal patrol"; n/a where no city routes (Kilkenny). (d) Forecast: context only.
 4 Rehearsal: rehearsal_warning replaces the live warning for that row; rehearsal_hours replaces that row's max_hours; labelled REHEARSAL. Notes: "HOLD" -> fixed at min_hours; "EVENT +N%" -> weight x(1+N/100), max +30%; other text shown only.
 5 Resource: pool_hours (first row with a value). Mins first; if mins exceed the pool, mins are given in tie-break order and the shortfall is escalated. Remainder shared by final weight, capped at max_hours, overflow re-shared; whole hours, leftovers one at a time in tie-break order. Tie-break: higher latest percentile rank, then higher change of last 8 quarters vs previous 8, then alphabetical.
