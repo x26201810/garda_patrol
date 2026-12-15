@@ -28,10 +28,10 @@ const BASE_OPTION = {
 };
 
 const POLICY_TEXT = `DECISION POLICY (summary). 1 Who: National Garda Operations Lead approves tonight's extra patrol hours by 16:00; tool recommends only; default without approval = each unit's min_hours.
-2 Numbers: projected quarterly patrol-demand (CSO groups 03,06,07,08,12,13; avg of last 8 quarters x seasonal index 2022-25) vs the unit's own percentiles 2015Q1-2025Q4: <P50 Normal(1.0), P50-P75 Elevated(1.2), P75-P90 High(1.4), >=P90 Critical(1.6). Above P90 in >=2 of last 8 quarters -> one level up. Demand weight = 6-city share of last 4 quarters x level weight x live modifiers.
+2 Numbers: projected quarterly patrol-demand (CSO groups 03,06,07,08,12,13; avg of last 8 quarters x seasonal index 2022-25) vs the unit's own percentiles 2015Q1-2025Q4: <P50 Normal(1.0), P50-P75 Elevated(1.2), P75-P90 High(1.4), >=P90 Critical(1.6). Above P90 in >=2 of last 8 quarters -> one level up. Demand weight = 6-city share of last 8 quarters x level weight x live modifiers.
 3 Live: (a) Met Eireann warning for the unit's region code: Yellow no change; Orange street weight x0.5, option "Weather-support patrol"; Red -> unit fixed at min_hours, escalate to Regional Commander. (b) Darkness tonight (sunrise-sunset.org): dark weight = 1 + dark_share x slope%/100 x (tonight's night hours - quarter mean night hours); if tonight >=15 h night AND slope >=2%/h add "after-dark residential burglary patrol, sunset to sunset+3h". (c) NTA bus feed: share of city-route trips cancelled or >10 min late >=15% -> street weight x1.10 and "transport-hub dispersal patrol"; n/a where no city routes (Kilkenny). (d) Forecast: context only.
 4 Rehearsal: rehearsal_warning replaces the live warning for that row; rehearsal_hours replaces that row's max_hours; labelled REHEARSAL. Notes: "HOLD" -> fixed at min_hours; "EVENT +N%" -> weight x(1+N/100), max +30%; other text shown only.
-5 Resource: pool_hours (first row with a value). Mins first; if mins exceed the pool, mins are given in tie-break order and the shortfall is escalated. Remainder shared by final weight, capped at max_hours, overflow re-shared; whole hours, leftovers one at a time in tie-break order. Tie-break: higher latest percentile rank, then higher change vs previous 4 quarters, then alphabetical.
+5 Resource: pool_hours (first row with a value). Mins first; if mins exceed the pool, mins are given in tie-break order and the shortfall is escalated. Remainder shared by final weight, capped at max_hours, overflow re-shared; whole hours, leftovers one at a time in tie-break order. Tie-break: higher latest percentile rank, then higher change of last 8 quarters vs previous 8, then alphabetical.
 6 Not covered: individuals, streets/hotspots (division-level data only), the 22 non-city divisions, investigations, drugs/roads/fraud enforcement, planned major events, Red-warning response -> Regional Commander or Garda Siochana Analysis Service.`;
 
 // ---- helpers -------------------------------------------------------------------
@@ -136,10 +136,10 @@ function applyPolicy(sheetRows, summary, live, now = new Date()) {
     if (sun && sun.night_hours != null) {
       const mean = s['mean_night_h_q' + q];
       const gap = sun.night_hours - mean;
-      darkW = 1 + s.dark_share_last4q * s.dark_slope_pct_per_hour / 100 * gap;
+      darkW = 1 + s.dark_share_last8q * s.dark_slope_pct_per_hour / 100 * gap;
       u.working.darkness = {night_hours: sun.night_hours, sunset: sun.sunset, sunrise_next: sun.sunrise_next,
         quarter_mean: mean, gap_h: +gap.toFixed(2), slope_pct_per_h: s.dark_slope_pct_per_hour,
-        slope_source: s.dark_slope_source, dark_share: s.dark_share_last4q, dark_weight: +darkW.toFixed(4),
+        slope_source: s.dark_slope_source, dark_share: s.dark_share_last8q, dark_weight: +darkW.toFixed(4),
         source: `sunrise-sunset.org, fetched ${sun.fetched_at}`};
       if (sun.night_hours >= DARK_OPTION_MIN_NIGHT_H && s.dark_slope_pct_per_hour >= DARK_OPTION_MIN_SLOPE) {
         u.options.push('After-dark residential burglary patrol, sunset to sunset + 3 h');
@@ -191,10 +191,10 @@ function applyPolicy(sheetRows, summary, live, now = new Date()) {
     u.working.notes = note || '(none)';
 
     // Rule 2d: final weight
-    const darkShare = s.dark_share_last4q;
+    const darkShare = s.dark_share_last8q;
     const liveMod = darkShare * darkW + (1 - darkShare) * streetW;
-    u.weight = s.share_last4q * LEVEL_WEIGHT[level] * liveMod * noteW;
-    u.working.weight = {share_last4q: s.share_last4q, level_weight: LEVEL_WEIGHT[level], dark_weight: +darkW.toFixed(4),
+    u.weight = s.share_last8q * LEVEL_WEIGHT[level] * liveMod * noteW;
+    u.working.weight = {share_last8q: s.share_last8q, level_weight: LEVEL_WEIGHT[level], dark_weight: +darkW.toFixed(4),
       street_weight: +streetW.toFixed(4), live_modifier: +liveMod.toFixed(4), notes_weight: noteW, final: +u.weight.toFixed(5)};
 
     // constraints (rule 4b)
@@ -202,7 +202,7 @@ function applyPolicy(sheetRows, summary, live, now = new Date()) {
     const rh = num(r.rehearsal_hours);
     u.max = rh !== null ? rh : (num(r.max_hours) ?? u.min);
     if (rh !== null) u.flags.push(`REHEARSAL max_hours = ${rh} (Sheet value ${r.max_hours})`);
-    u.tiebreak = [s.latest_pct_rank, s.change_last4q_vs_prev4q, r.unit];
+    u.tiebreak = [s.latest_pct_rank, s.change_last8q_vs_prev8q, r.unit];
     u.options.unshift(BASE_OPTION[level]);
     u.forecast = L.forecast || null;
     return u;
@@ -271,14 +271,14 @@ function contextFor(data, result) {
     today: new Date().toISOString(),
     big_data: {
       meta: s.meta,
-      units: s.units.map(u => ({unit: u.unit, label: u.label, demand_last4q: u.demand_last4q, share_last4q: u.share_last4q,
+      units: s.units.map(u => ({unit: u.unit, label: u.label, demand_last4q: u.demand_last4q, share_last8q: u.share_last8q,
         demand_last8q: u.demand_last8q, avg_last8q_used_for_projection: u.avg_last8q,
         latest_quarter: u.latest_quarter, demand_latest_q: u.demand_latest_q, latest_pct_rank: u.latest_pct_rank,
-        p25: u.p25, p50: u.p50, p75: u.p75, p90: u.p90, change_last4q_vs_prev4q: u.change_last4q_vs_prev4q,
+        p25: u.p25, p50: u.p50, p75: u.p75, p90: u.p90, change_last8q_vs_prev8q: u.change_last8q_vs_prev8q,
         change_last4q_vs_2019: u.change_last4q_vs_2019, quarters_above_p90_last8: u.quarters_above_p90_last8,
         seasonal_index_q1_q4: [u.seas_q1, u.seas_q2, u.seas_q3, u.seas_q4],
         dark_slope_longrun_pct_per_h: u.dark_slope_longrun, dark_r_longrun: u.dark_r_longrun,
-        dark_slope_recent_pct_per_h: u.dark_slope_recent, dark_share_last4q: u.dark_share_last4q})),
+        dark_slope_recent_pct_per_h: u.dark_slope_recent, dark_share_last8q: u.dark_share_last8q})),
       insights: INSIGHTS,
     },
     sheet: {fetched_at: data.sheetFetchedAt, rows: data.sheet, note: 'Sheet values are fictional planning figures'},
