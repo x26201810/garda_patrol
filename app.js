@@ -28,7 +28,7 @@ const BASE_OPTION = {
 };
 
 const POLICY_TEXT = `DECISION POLICY (summary). 1 Who: National Garda Operations Lead approves tonight's extra patrol hours by 16:00; tool recommends only; default without approval = each unit's min_hours.
-2 Numbers: projected quarterly patrol-demand (CSO groups 03,06,07,08,12,13; avg of last 4 quarters x seasonal index 2022-25) vs the unit's own percentiles 2015Q1-2025Q4: <P50 Normal(1.0), P50-P75 Elevated(1.2), P75-P90 High(1.4), >=P90 Critical(1.6). Above P90 in >=2 of last 8 quarters -> one level up. Demand weight = 6-city share of last 4 quarters x level weight x live modifiers.
+2 Numbers: projected quarterly patrol-demand (CSO groups 03,06,07,08,12,13; avg of last 8 quarters x seasonal index 2022-25) vs the unit's own percentiles 2015Q1-2025Q4: <P50 Normal(1.0), P50-P75 Elevated(1.2), P75-P90 High(1.4), >=P90 Critical(1.6). Above P90 in >=2 of last 8 quarters -> one level up. Demand weight = 6-city share of last 4 quarters x level weight x live modifiers.
 3 Live: (a) Met Eireann warning for the unit's region code: Yellow no change; Orange street weight x0.5, option "Weather-support patrol"; Red -> unit fixed at min_hours, escalate to Regional Commander. (b) Darkness tonight (sunrise-sunset.org): dark weight = 1 + dark_share x slope%/100 x (tonight's night hours - quarter mean night hours); if tonight >=15 h night AND slope >=2%/h add "after-dark residential burglary patrol, sunset to sunset+3h". (c) NTA bus feed: share of city-route trips cancelled or >10 min late >=15% -> street weight x1.10 and "transport-hub dispersal patrol"; n/a where no city routes (Kilkenny). (d) Forecast: context only.
 4 Rehearsal: rehearsal_warning replaces the live warning for that row; rehearsal_hours replaces that row's max_hours; labelled REHEARSAL. Notes: "HOLD" -> fixed at min_hours; "EVENT +N%" -> weight x(1+N/100), max +30%; other text shown only.
 5 Resource: pool_hours (first row with a value). Mins first; if mins exceed the pool, mins are given in tie-break order and the shortfall is escalated. Remainder shared by final weight, capped at max_hours, overflow re-shared; whole hours, leftovers one at a time in tie-break order. Tie-break: higher latest percentile rank, then higher change vs previous 4 quarters, then alphabetical.
@@ -110,7 +110,7 @@ function applyPolicy(sheetRows, summary, live, now = new Date()) {
     const near = margins.reduce((a, b) => (b[0] < a[0] ? b : a));
     u.working.threshold_margin = near[0];
     u.working.nearest_threshold = {name: near[1], side: near[2], margin: near[0]};
-    if (near[0] < 0.02) u.flags.push(`only ${pct(near[0], 2)} ${near[2]} ${near[1]}: level could change with a small shift`);
+    if (near[0] < 0.02) u.flags.push(`only ${pct(near[0], 2)} ${near[2]} ${near[1]}: base level could change with a small shift`);
     u.base_level = level;
     if (s.quarters_above_p90_last8 >= PERSISTENT_P90_LAST8 && level !== 'Critical') {
       level = LEVELS[LEVELS.indexOf(level) + 1];
@@ -272,6 +272,7 @@ function contextFor(data, result) {
     big_data: {
       meta: s.meta,
       units: s.units.map(u => ({unit: u.unit, label: u.label, demand_last4q: u.demand_last4q, share_last4q: u.share_last4q,
+        demand_last8q: u.demand_last8q, avg_last8q_used_for_projection: u.avg_last8q,
         latest_quarter: u.latest_quarter, demand_latest_q: u.demand_latest_q, latest_pct_rank: u.latest_pct_rank,
         p25: u.p25, p50: u.p50, p75: u.p75, p90: u.p90, change_last4q_vs_prev4q: u.change_last4q_vs_prev4q,
         change_last4q_vs_2019: u.change_last4q_vs_2019, quarters_above_p90_last8: u.quarters_above_p90_last8,
@@ -294,5 +295,5 @@ const INSIGHTS = [
   'National burglary fell 68% from 26,326 (2015) to 8,469 (2025); burglary+robbery are now only 4-7% of patrol demand.',
   'Cork City was above its P90 in 3 of the last 8 quarters (2024Q1, 2024Q3, 2025Q4); Kilkenny/Carlow is the fastest riser (+7.3% vs previous 4 quarters) but still 19% below its 2015 level.',
   'Drug and road offences track enforcement, not demand (road offences 69,113 in 2005, 135,748 in 2010, 46,491 in 2025), so they are excluded from the metric.',
-  'Changing the threshold window to 2015-19 changes 2 of 6 levels (Cork High->Elevated, Kilkenny Elevated->Normal).',
+  'Changing the threshold window to 2015-19 changes 1 of 6 levels (Kilkenny Elevated->Normal); Cork stays Critical. (Before the projection moved to an 8-quarter average it changed 2: Cork High->Elevated too.)',
 ];
