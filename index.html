@@ -24,7 +24,6 @@
   td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
   .lvl { display:inline-block; padding:1px 8px; border-radius:10px; color:#fff; font-size:12px; font-weight:600; }
   .Normal{background:var(--normal)} .Elevated{background:var(--elevated)} .High{background:var(--high)} .Critical{background:var(--critical)}
-  .flag { display:block; font-size:12px; color:#8a4b00; }
   details { margin-top:4px; } summary { cursor:pointer; color:var(--accent); font-size:13px; }
   pre { white-space:pre-wrap; font-size:12px; background:#f2f4f7; padding:8px; border-radius:6px; margin:6px 0 0; }
   .qbtns { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
@@ -32,8 +31,28 @@
   button.primary { background:var(--accent); color:#fff; }
   button:disabled { opacity:.5; cursor:wait; }
   textarea { width:100%; font:inherit; padding:8px; border:1px solid var(--line); border-radius:6px; min-height:60px; }
-  #answer { white-space:pre-wrap; margin-top:12px; }
-  #answer.loading { color:var(--muted); }
+  h3 { font-size:14px; margin:22px 0 2px; }
+  .tablewrap { overflow-x:auto; margin:6px 0 4px; }
+  table.rec td.big { font-size:18px; font-weight:700; }
+  ul.opts { margin:0; padding-left:18px; } ul.opts li { margin:0 0 2px; }
+  .flag { display:block; font-size:12px; color:#8a4b00; margin-bottom:2px; }
+  td.passed { background:#fdecea; font-weight:600; }
+  td.close { color:#8a4b00; font-weight:600; }
+  .yes { color:var(--normal); font-weight:600; }
+  .wl { display:inline-block; padding:0 7px; border-radius:9px; font-size:12px; font-weight:600; text-transform:capitalize; border:1px solid var(--line); }
+  .wl.yellow{background:#fff3b0} .wl.orange{background:#ffd8a8} .wl.red{background:#9b1c1c;color:#fff} .wl.green{background:#e6f4ea}
+  tbody tr:nth-child(even) td { background-color:#fafbfc; }
+  tbody tr:nth-child(even) td.passed { background:#fdecea; }
+  tfoot td { border-top:2px solid var(--line); border-bottom:none; }
+  table.kv th { text-transform:none; letter-spacing:0; width:45%; font-weight:500; }
+  table.kv { font-size:12px; margin:4px 0 10px; }
+  details.allworking { margin-top:16px; } details.allworking details { margin-left:14px; }
+  #answer { margin-top:14px; border-top:1px solid var(--line); padding-top:4px; }
+  #answer:empty { display:none; }
+  #answer p { margin:8px 0; } #answer h3 { margin:18px 0 6px; }
+  #answer ul, #answer ol { margin:6px 0; padding-left:22px; } #answer li { margin:2px 0; }
+  #answer table { margin:4px 0 8px; }
+  #answer.loading { color:var(--muted); border:none; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
   .src { font-size:13px; }
   footer { font-size:12px; color:var(--muted); text-align:center; padding:20px; }
@@ -55,8 +74,6 @@
   <div class="card">
     <h2>Tonight's recommendation <span id="qlabel" class="muted"></span></h2>
     <div id="decision"></div>
-    <p class="muted">Click "working" on any row to see every number used, where it came from and when it was read.
-       Levels come from each city's own history (CSO CJQ06, 2015Q1–2025Q4); hours are shared by size × level × live conditions.</p>
   </div>
 
   <div class="card">

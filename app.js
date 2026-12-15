@@ -105,10 +105,12 @@ function applyPolicy(sheetRows, summary, live, now = new Date()) {
     u.working.projected = {value: proj, quarter: 'Q' + q, p50: s.p50, p75: s.p75, p90: s.p90,
       source: `stored summary (CSO CJQ06, thresholds ${summary.meta.reference_window}, seasonal ${summary.meta.seasonal_window})`};
     const margins = [];
-    if (curThr) margins.push((proj - curThr[1]) / curThr[1]);
-    if (nextThr) margins.push((nextThr[1] - proj) / nextThr[1]);
-    u.working.threshold_margin = Math.min(...margins);
-    if (u.working.threshold_margin < 0.02) u.flags.push(`within ${pct(u.working.threshold_margin)} of a threshold`);
+    if (curThr) margins.push([(proj - curThr[1]) / curThr[1], curThr[0], 'above']);
+    if (nextThr) margins.push([(nextThr[1] - proj) / nextThr[1], nextThr[0], 'below']);
+    const near = margins.reduce((a, b) => (b[0] < a[0] ? b : a));
+    u.working.threshold_margin = near[0];
+    u.working.nearest_threshold = {name: near[1], side: near[2], margin: near[0]};
+    if (near[0] < 0.02) u.flags.push(`only ${pct(near[0], 2)} ${near[2]} ${near[1]}: level could change with a small shift`);
     u.base_level = level;
     if (s.quarters_above_p90_last8 >= PERSISTENT_P90_LAST8 && level !== 'Critical') {
       level = LEVELS[LEVELS.indexOf(level) + 1];
