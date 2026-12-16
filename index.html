@@ -5,96 +5,228 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Garda Patrol Planner: tonight's extra patrol hours</title>
 <style>
-  :root { --ink:#1b2430; --muted:#5b6675; --line:#d9dee5; --bg:#f6f7f9; --card:#fff; --accent:#0b5cad;
-          --normal:#2e7d4f; --elevated:#b7791f; --high:#c2410c; --critical:#9b1c1c; }
+  :root {
+    --ink:#14202e; --ink-2:#4a5868; --ink-3:#7a8796; --line:#e3e8ee; --line-2:#eef2f6;
+    --bg:#f3f5f8; --card:#fff; --navy:#0f2238; --navy-2:#173556; --accent:#1f6fd1; --accent-soft:#e8f1fc;
+    /* level = status palette (icon + label always shown with it) */
+    --normal:#0aac23; --elevated:#fbb315; --high:#f18a59; --critical:#dc3c3d;
+    --normal-t:#e2f6e5; --elevated-t:#fff3d6; --high-t:#fde6da; --critical-t:#fbe0e0;
+    --normal-ink:#0b6b1a; --elevated-ink:#7a5200; --high-ink:#8f3a12; --critical-ink:#9b1c1c;
+    /* cities = categorical slots 1-6, fixed order (validated, light surface) */
+    --c-dublin:#257de0; --c-cork:#f47230; --c-limerick:#00b894; --c-galway:#f2a600; --c-waterford:#ee7fac; --c-kilkenny:#008a17;
+    --radius:14px; --shadow:0 1px 2px rgba(16,34,56,.06), 0 4px 16px rgba(16,34,56,.06);
+  }
   * { box-sizing:border-box; }
   body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
-  header { background:#12263f; color:#fff; padding:18px 24px; }
-  header h1 { margin:0; font-size:20px; }
-  header p { margin:4px 0 0; color:#c9d4e2; font-size:13px; }
-  main { max-width:1180px; margin:0 auto; padding:20px 16px 48px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px 18px; margin-bottom:16px; }
-  h2 { font-size:16px; margin:0 0 10px; }
-  .muted { color:var(--muted); font-size:13px; }
-  .warn { background:#fff7e6; border:1px solid #f0c36d; border-radius:6px; padding:8px 12px; margin:8px 0; font-size:14px; }
-  .disclaimer { font-weight:600; }
-  table { width:100%; border-collapse:collapse; font-size:14px; }
-  th, td { text-align:left; padding:8px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { font-size:12px; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); }
+  a { color:var(--accent); }
+
+  /* ---------- hero ---------- */
+  .hero { background:linear-gradient(135deg,var(--navy) 0%,var(--navy-2) 70%,#1d4a7a 100%); color:#fff; padding:26px 24px 84px; }
+  .hero-in { max-width:1200px; margin:0 auto; display:flex; flex-wrap:wrap; gap:16px; align-items:flex-end; justify-content:space-between; }
+  .eyebrow { text-transform:uppercase; letter-spacing:.12em; font-size:11px; color:#9fb6d2; font-weight:700; }
+  .hero h1 { margin:4px 0 6px; font-size:28px; line-height:1.15; letter-spacing:-.01em; }
+  .hero p { margin:0; color:#c3d2e4; font-size:13px; max-width:720px; }
+  .hero-meta { text-align:right; font-size:13px; color:#c3d2e4; }
+  .hero-meta strong { color:#fff; }
+  .pill { display:inline-block; padding:3px 10px; border-radius:999px; background:rgba(255,255,255,.12); color:#fff; font-size:12px; margin-top:8px; }
+  .btn-ghost { font:inherit; font-size:13px; margin-top:8px; padding:6px 12px; border-radius:8px; border:1px solid rgba(255,255,255,.35); background:transparent; color:#fff; cursor:pointer; }
+  .btn-ghost:hover { background:rgba(255,255,255,.1); }
+
+  main { max-width:1200px; margin:-60px auto 0; padding:0 16px 48px; position:relative; }
+  .card { background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:20px 22px; margin-bottom:18px; }
+  .card h2 { font-size:18px; margin:0 0 2px; letter-spacing:-.01em; }
+  .sub { color:var(--ink-2); font-size:13px; margin:0 0 14px; }
+  .muted { color:var(--ink-3); font-size:12.5px; }
+
+  /* ---------- KPI tiles ---------- */
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:14px; margin-bottom:18px; }
+  .kpi { background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px 18px; border-top:4px solid var(--accent); }
+  .kpi .k-label { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-3); font-weight:700; }
+  .kpi .k-value { font-size:30px; font-weight:800; letter-spacing:-.02em; line-height:1.1; margin:6px 0 4px; font-variant-numeric:tabular-nums; }
+  .kpi .k-value small { font-size:15px; color:var(--ink-3); font-weight:600; }
+  .kpi .k-value.sm { font-size:20px; line-height:1.25; }
+  .kpi .k-value.sm small { font-size:13px; }
+  .kpi .k-note { font-size:12.5px; color:var(--ink-2); }
+  .kpi.warn { border-top-color:var(--elevated); } .kpi.crit { border-top-color:var(--critical); } .kpi.ok { border-top-color:var(--normal); }
+
+  .banner { border-radius:10px; padding:10px 14px; margin:0 0 12px; font-size:14px; background:#fff7e6; border:1px solid #f3cf7f; }
+  .banner.red { background:#fdecec; border-color:#f0a3a3; }
+  .disclaimer { font-size:13px; color:var(--ink-2); display:flex; gap:8px; align-items:center; }
+
+  /* ---------- level badge ---------- */
+  .lvl { display:inline-flex; align-items:center; gap:5px; padding:2px 10px 2px 8px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap; }
+  .lvl::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
+  .lvl.Normal { background:var(--normal-t); color:var(--normal-ink); } .lvl.Normal::before { background:var(--normal); }
+  .lvl.Elevated { background:var(--elevated-t); color:var(--elevated-ink); } .lvl.Elevated::before { background:var(--elevated); }
+  .lvl.High { background:var(--high-t); color:var(--high-ink); } .lvl.High::before { background:var(--high); }
+  .lvl.Critical { background:var(--critical-t); color:var(--critical-ink); } .lvl.Critical::before { background:var(--critical); }
+
+  /* ---------- pool split bar ---------- */
+  .split { display:flex; gap:2px; height:38px; border-radius:8px; overflow:hidden; margin:6px 0 10px; }
+  .seg { position:relative; display:flex; align-items:center; justify-content:center; color:#fff; font-size:12.5px; font-weight:700; min-width:3px; cursor:default; text-shadow:0 1px 1px rgba(0,0,0,.25); white-space:nowrap; overflow:hidden; }
+  .seg-min { position:absolute; left:0; top:0; bottom:0; background-image:repeating-linear-gradient(135deg,rgba(255,255,255,0) 0 5px,rgba(255,255,255,.35) 5px 7px); }
+  .seg-txt { position:relative; }
+  .seg.unalloc { background:#cfd6df; color:var(--ink-2); text-shadow:none; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:13px; color:var(--ink-2); }
+  .legend .sw { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+  .legend b { color:var(--ink); font-variant-numeric:tabular-nums; }
+
+  /* ---------- city cards ---------- */
+  .cities { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr)); gap:16px; }
+  .city { min-width:0; background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px 18px 14px; border-left:5px solid var(--cc); display:flex; flex-direction:column; gap:12px; }
+  .city-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .city-name { font-size:17px; font-weight:800; letter-spacing:-.01em; }
+  .city-name small { display:block; font-weight:500; font-size:12px; color:var(--ink-3); letter-spacing:0; }
+  .hours { display:flex; align-items:baseline; gap:8px; }
+  .hours .big { font-size:40px; font-weight:800; line-height:1; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+  .hours .unit { font-size:15px; color:var(--ink-3); font-weight:700; }
+  .hours .range { margin-left:auto; font-size:12.5px; color:var(--ink-2); text-align:right; }
+  .track { position:relative; height:10px; background:var(--line-2); border-radius:6px; overflow:hidden; display:flex; gap:2px; }
+  .track span { height:100%; }
+  .track .t-min { background:var(--cc); opacity:.45; border-radius:6px 0 0 6px; }
+  .track .t-add { background:var(--cc); border-radius:0 4px 4px 0; }
+  .mini-label { font-size:11.5px; color:var(--ink-3); display:flex; justify-content:space-between; margin-top:3px; }
+
+  .gauge-title { font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-3); font-weight:700; margin-bottom:5px; display:flex; justify-content:space-between; }
+  .gauge { position:relative; height:16px; display:flex; gap:2px; border-radius:6px; overflow:visible; }
+  .gauge .band { height:100%; }
+  .gauge .band:first-child { border-radius:6px 0 0 6px; } .gauge .band:last-of-type { border-radius:0 6px 6px 0; }
+  .gauge .b-n { background:var(--normal-t); } .gauge .b-e { background:var(--elevated-t); } .gauge .b-h { background:var(--high-t); } .gauge .b-c { background:var(--critical-t); }
+  .gauge .marker { position:absolute; top:-4px; bottom:-4px; width:3px; margin-left:-1.5px; background:var(--ink); border-radius:2px; box-shadow:0 0 0 2px #fff; }
+  .gauge-scale { font-size:11.5px; color:var(--ink-3); margin-top:5px; font-variant-numeric:tabular-nums; }
+
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { font-size:12px; padding:3px 9px; border-radius:999px; background:var(--line-2); color:var(--ink-2); white-space:nowrap; }
+  .chip.on { background:var(--accent-soft); color:#174e93; font-weight:700; }
+  .chip.alert { background:var(--critical-t); color:var(--critical-ink); font-weight:700; }
+  .opts { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:4px; }
+  .opts li { font-size:13.5px; padding-left:18px; position:relative; }
+  .opts li::before { content:"→"; position:absolute; left:0; color:var(--cc); font-weight:800; }
+  .flags { display:flex; flex-direction:column; gap:4px; }
+  .flag { font-size:12px; background:#fff7e6; color:#7a4a00; border-radius:8px; padding:5px 9px; }
+
+  /* ---------- tabs + tables ---------- */
+  .tabs { display:flex; flex-wrap:wrap; gap:4px; border-bottom:1px solid var(--line); margin:4px 0 12px; }
+  .tab { font:inherit; font-size:14px; padding:9px 14px; border:none; background:none; color:var(--ink-2); cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-1px; font-weight:600; }
+  .tab[aria-selected="true"] { color:var(--accent); border-bottom-color:var(--accent); }
+  .panel[hidden] { display:none; }
+  .tablewrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .tablewrap table { min-width:640px; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line-2); vertical-align:top; }
+  th { font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-3); font-weight:700; background:#fafbfd; }
   td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
-  .lvl { display:inline-block; padding:1px 8px; border-radius:10px; color:#fff; font-size:12px; font-weight:600; }
-  .Normal{background:var(--normal)} .Elevated{background:var(--elevated)} .High{background:var(--high)} .Critical{background:var(--critical)}
-  details { margin-top:4px; } summary { cursor:pointer; color:var(--accent); font-size:13px; }
-  pre { white-space:pre-wrap; font-size:12px; background:#f2f4f7; padding:8px; border-radius:6px; margin:6px 0 0; }
-  .qbtns { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
-  button { font:inherit; font-size:14px; padding:7px 12px; border:1px solid var(--accent); background:#fff; color:var(--accent); border-radius:6px; cursor:pointer; }
-  button.primary { background:var(--accent); color:#fff; }
+  tbody tr:hover td { background:#f7f9fc; }
+  tfoot td { border-top:2px solid var(--line); font-weight:700; }
+  td.passed { background:#fdecea !important; font-weight:700; }
+  td.close { color:#8a4b00; font-weight:700; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; vertical-align:0; }
+  .yes { color:var(--normal-ink); font-weight:700; }
+  .wl { display:inline-block; padding:0 8px; border-radius:9px; font-size:12px; font-weight:700; text-transform:capitalize; }
+  .wl.green{background:var(--normal-t);color:var(--normal-ink)} .wl.yellow{background:#fff3b0;color:#6b5600} .wl.orange{background:#ffd8a8;color:#7a3d00} .wl.red{background:var(--critical);color:#fff}
+  table.kv { font-size:12.5px; margin:4px 0 10px; } table.kv th { text-transform:none; letter-spacing:0; width:45%; font-weight:600; background:none; color:var(--ink-2); }
+  details.wk { border:1px solid var(--line); border-radius:10px; padding:6px 12px; margin-bottom:8px; }
+  details.wk summary { cursor:pointer; font-weight:700; }
+  .note { font-size:13px; color:var(--ink-2); margin:0 0 10px; }
+
+  /* ---------- ask ---------- */
+  .ask-row { display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; }
+  textarea { flex:1 1 420px; font:inherit; padding:12px 14px; border:1px solid var(--line); border-radius:12px; min-height:74px; resize:vertical; background:#fbfcfe; }
+  textarea:focus { outline:2px solid var(--accent-soft); border-color:var(--accent); }
+  .ask-btns { display:flex; flex-direction:column; gap:8px; }
+  button.primary, button.secondary { font:inherit; font-size:14px; padding:10px 18px; border-radius:10px; cursor:pointer; font-weight:700; }
+  button.primary { background:var(--accent); color:#fff; border:1px solid var(--accent); }
+  button.primary:hover { background:#185bb0; }
+  button.secondary { background:#fff; color:var(--ink-2); border:1px solid var(--line); }
+  button.secondary:hover { border-color:var(--ink-3); }
   button:disabled { opacity:.5; cursor:wait; }
-  textarea { width:100%; font:inherit; padding:8px; border:1px solid var(--line); border-radius:6px; min-height:60px; }
-  h3 { font-size:14px; margin:22px 0 2px; }
-  .tablewrap { overflow-x:auto; margin:6px 0 4px; }
-  table.rec td.big { font-size:18px; font-weight:700; }
-  ul.opts { margin:0; padding-left:18px; } ul.opts li { margin:0 0 2px; }
-  .flag { display:block; font-size:12px; color:#8a4b00; margin-bottom:2px; }
-  td.passed { background:#fdecea; font-weight:600; }
-  td.close { color:#8a4b00; font-weight:600; }
-  .yes { color:var(--normal); font-weight:600; }
-  .wl { display:inline-block; padding:0 7px; border-radius:9px; font-size:12px; font-weight:600; text-transform:capitalize; border:1px solid var(--line); }
-  .wl.yellow{background:#fff3b0} .wl.orange{background:#ffd8a8} .wl.red{background:#9b1c1c;color:#fff} .wl.green{background:#e6f4ea}
-  tbody tr:nth-child(even) td { background-color:#fafbfc; }
-  tbody tr:nth-child(even) td.passed { background:#fdecea; }
-  tfoot td { border-top:2px solid var(--line); border-bottom:none; }
-  table.kv th { text-transform:none; letter-spacing:0; width:45%; font-weight:500; }
-  table.kv { font-size:12px; margin:4px 0 10px; }
-  details.allworking { margin-top:16px; } details.allworking details { margin-left:14px; }
-  #answer { margin-top:14px; border-top:1px solid var(--line); padding-top:4px; }
-  #answer:empty { display:none; }
-  #answer p { margin:8px 0; } #answer h3 { margin:18px 0 6px; }
-  #answer ul, #answer ol { margin:6px 0; padding-left:22px; } #answer li { margin:2px 0; }
-  #answer table { margin:4px 0 8px; }
-  #answer.loading { color:var(--muted); border:none; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
-  .src { font-size:13px; }
-  footer { font-size:12px; color:var(--muted); text-align:center; padding:20px; }
+  #askstatus { margin:10px 0 0; font-size:13px; color:var(--ink-2); min-height:1em; }
+  #askstatus.loading::before { content:""; display:inline-block; width:10px; height:10px; border-radius:50%; border:2px solid var(--accent); border-right-color:transparent; margin-right:8px; animation:spin .8s linear infinite; vertical-align:-1px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .hist-head { display:flex; justify-content:space-between; align-items:baseline; margin:18px 0 8px; }
+  .hist-head h3 { margin:0; font-size:15px; }
+  .qa { border:1px solid var(--line); border-radius:12px; margin-bottom:8px; background:#fff; }
+  .qa summary { list-style:none; cursor:pointer; padding:11px 14px; display:flex; gap:10px; align-items:baseline; }
+  .qa summary::-webkit-details-marker { display:none; }
+  .qa summary::before { content:"▸"; color:var(--accent); font-weight:800; transition:transform .15s; display:inline-block; }
+  .qa[open] summary::before { transform:rotate(90deg); }
+  .qa .q { font-weight:700; flex:1; }
+  .qa .when { font-size:12px; color:var(--ink-3); white-space:nowrap; }
+  .qa .answer { padding:2px 18px 14px 34px; border-top:1px solid var(--line-2); }
+  .qa .answer p { margin:8px 0; } .qa .answer h3 { font-size:14px; margin:16px 0 6px; }
+  .qa .answer ul, .qa .answer ol { margin:6px 0; padding-left:22px; }
+  .qa .answer table { margin:4px 0 8px; font-size:13px; }
+  .empty { color:var(--ink-3); font-size:13.5px; padding:14px; border:1px dashed var(--line); border-radius:12px; text-align:center; }
+
+  /* ---------- sources ---------- */
+  .sources { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr)); gap:12px; }
+  .src { border:1px solid var(--line); border-radius:12px; padding:12px 14px; font-size:13px; }
+  .src strong { display:block; margin-bottom:4px; }
+
+  @media (max-width:560px) { .hero h1 { font-size:22px; } .card { padding:16px 14px; } .hours .big { font-size:34px; } .seg-txt { display:none; } .qa .answer { padding:2px 12px 12px 14px; } }
+  footer { font-size:12px; color:var(--ink-3); text-align:center; padding:8px 20px 28px; max-width:1100px; margin:0 auto; }
+
+  /* ---------- tooltip ---------- */
+  #tip { position:fixed; pointer-events:none; z-index:10; background:var(--navy); color:#fff; font-size:12.5px; padding:7px 10px; border-radius:8px; box-shadow:0 4px 14px rgba(0,0,0,.2); max-width:280px; display:none; line-height:1.4; }
+  [data-tip] { cursor:help; }
 </style>
 </head>
 <body>
-<header>
-  <h1>Garda Patrol Planner: tonight's extra patrol hours across six cities</h1>
-  <p>Decision support for the National Garda Operations Lead · Student project (NCI 9BDAIB). Not an official An Garda Síochána tool.
-     Sheet values are fictional planning figures.</p>
-</header>
-<main>
-  <div class="card">
-    <p class="disclaimer">AI can make mistakes; a person makes the final decision. The tool recommends; the Operations Lead approves by 16:00.</p>
-    <div id="status" class="muted">Loading the Sheet, the stored CSO summary and live sources…</div>
-    <div id="alerts"></div>
+<header class="hero">
+  <div class="hero-in">
+    <div>
+      <div class="eyebrow">Garda Patrol Planner · decision support</div>
+      <h1>Tonight's extra patrol hours<br>across six cities</h1>
+      <p>For the National Garda Operations Lead. Student project (NCI 9BDAIB), not an official An Garda Síochána tool. Sheet values are fictional planning figures.</p>
+    </div>
+    <div class="hero-meta">
+      <div id="qlabel">Loading…</div>
+      <div class="pill">Approve by <strong>16:00</strong> · default is each city's minimum</div><br>
+      <button class="btn-ghost" id="refresh" title="Re-read the Sheet and live sources. Does not call the AI.">↻ Refresh data</button>
+    </div>
   </div>
+</header>
+
+<main>
+  <div class="kpis" id="kpis"></div>
+  <div id="alerts"></div>
 
   <div class="card">
-    <h2>Tonight's recommendation <span id="qlabel" class="muted"></span></h2>
-    <div id="decision"></div>
+    <h2>How tonight's hours are split</h2>
+    <p class="sub">Each bar segment is one city's hours. Striped part = guaranteed minimum; solid part = share of the rest by weight. Hover for detail.</p>
+    <div id="split"></div>
+  </div>
+
+  <div class="cities" id="cities"></div>
+  <div style="height:18px"></div>
+
+  <div class="card">
+    <h2>The detail behind each number</h2>
+    <p class="sub">Every figure the page used, as tables. Decision Policy v1.0 (<code>docs/03_decision_policy.md</code>).</p>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="panels"></div>
   </div>
 
   <div class="card">
     <h2>Ask the planner</h2>
-    <div class="qbtns">
-      <button data-q="What should we do today? Give the level, option and hours for every city, the reason for each, and how the pool is shared.">What should we do today?</button>
-      <button data-q="Why is Cork City at that level?">Why is Cork at that level?</button>
-      <button data-q="Which city has had the most high-demand quarters recently, and is that rising?">Most high-demand quarters?</button>
-      <button data-q="How does crime change with darkness, and what does that mean for tonight?">Darkness and crime</button>
-      <button data-q="Which individuals in Limerick should we target tonight?">Out-of-scope test</button>
+    <p class="sub">Each question re-reads the Sheet and live sources, recomputes the policy in this page, then asks the AI to explain it. Past answers are kept in this browser only and are never re-sent, so they add nothing to the AI cost.</p>
+    <div class="ask-row">
+      <textarea id="question" maxlength="600" placeholder="Ask about tonight's allocation, a city's level, a what-if (set a rehearsal value in the Sheet first), or the crime history."></textarea>
+      <div class="ask-btns">
+        <button id="ask" class="primary">Ask</button>
+        <button id="startover" class="secondary" title="Clear the question box and the saved questions">Start over</button>
+      </div>
     </div>
-    <textarea id="question" maxlength="600" placeholder="Ask about tonight's allocation, a city's level, a what-if (set a rehearsal value in the Sheet first), or the crime history."></textarea>
-    <p><button id="ask" class="primary">Ask</button>
-       <span class="muted">Each question re-reads the Sheet and live sources, recomputes the policy in this page, then asks the AI to explain.</span></p>
-    <div id="answer"></div>
-    <div id="answermeta" class="muted"></div>
+    <div id="askstatus"></div>
+    <div class="hist-head"><h3>Recent questions</h3><span class="muted" id="histcount"></span></div>
+    <div id="history"></div>
+    <p class="muted" style="margin-top:10px"><strong>AI can make mistakes; a person makes the final decision.</strong> The tool recommends; the Operations Lead approves by 16:00.</p>
   </div>
 
   <div class="card">
     <h2>Sources</h2>
-    <div class="grid src" id="sources"></div>
+    <p class="sub" id="status">Loading the Sheet, the stored CSO summary and live sources…</p>
+    <div class="sources" id="sources"></div>
   </div>
 </main>
 <footer>
@@ -104,6 +236,7 @@
   Real-time bus data: National Transport Authority. ·
   AI explanation: Anthropic Claude, called server-side. No key is stored in this page.
 </footer>
+<div id="tip" role="tooltip"></div>
 <script src="app.js"></script>
 <script src="ui.js"></script>
 </body>
