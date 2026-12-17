@@ -21,7 +21,7 @@ const darkTriggered = u => u.options.some(o => o.startsWith('After-dark'));
 
 // ---------------------------------------------------------------- top of page
 function renderHeader(res) {
-  document.getElementById('qlabel').innerHTML =
+  document.getElementById('qlabel').innerHTML = (STATE?.data?.snapshot ? '<strong>SNAPSHOT TEST MODE</strong><br>' : '') +
     `Quarter <strong>Q${res.quarter}</strong> · pool <strong>${res.pool} h</strong><br>computed ${new Date(res.computed_at).toLocaleString('en-IE', {timeZone: 'Europe/Dublin'})}`;
 }
 
@@ -245,13 +245,14 @@ async function refresh() {
   const alerts = document.getElementById('alerts');
   status.textContent = 'Reading the Sheet, stored summary and live sources…';
   const data = await loadAll();
-  const res = applyPolicy(data.sheet, data.summary, data.live);
+  const res = applyPolicy(data.sheet, data.summary, data.live, data.now);
   STATE_SUMMARY = Object.fromEntries(data.summary.units.map(u => [u.unit, u]));
   STATE = {data, res};
   renderDecision(data, res);
   renderSources(data);
   const errs = (data.live.errors || []).concat(data.live.error ? [data.live.error] : []);
-  let html = res.units.filter(u => u.error).map(u => `<div class="banner red">${esc(u.unit)}: ${esc(u.error)}</div>`).join('');
+  let html = data.snapshot ? `<div class="banner red"><strong>SNAPSHOT TEST MODE (${esc(data.snapshot.id)})</strong>: frozen data captured ${esc(new Date(data.snapshot.captured_at).toLocaleString('en-IE', {timeZone: 'Europe/Dublin'}))}. Not live advice. <a href="./">Back to live</a></div>` : '';
+  html += res.units.filter(u => u.error).map(u => `<div class="banner red">${esc(u.unit)}: ${esc(u.error)}</div>`).join('');
   html += res.notes.map(n => `<div class="banner${/ESCALATE/.test(n) ? ' red' : ''}">${esc(n)}</div>`).join('');
   html += errs.map(e => `<div class="banner">Live source problem: ${esc(e)}. The rule that uses it is not applied and is flagged on the city card.</div>`).join('');
   if (res.units.some(u => (u.flags || []).some(f => f.startsWith('REHEARSAL'))))
@@ -271,8 +272,17 @@ function renderHistory(openFirst = false) {
   document.getElementById('history').innerHTML = h.length ? h.map((e, i) => `
     <details class="qa"${openFirst && i === 0 ? ' open' : ''}>
       <summary><span class="q">${esc(e.q)}</span><span class="when">${esc(new Date(e.t).toLocaleString('en-IE', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}))}</span></summary>
-      <div class="answer">${md(e.a)}<p class="muted">${e.model ? `Model ${esc(e.model)}` : ''}${e.inTok ? ` · ${e.inTok} input / ${e.outTok} output tokens` : ''} · data read ${esc(new Date(e.t).toLocaleTimeString('en-IE'))}</p></div>
+      <div class="answer">${checkBox(e)}${md(e.a)}<p class="muted">${e.snapshot ? `<strong>Snapshot ${esc(e.snapshot)}</strong> · ` : ''}${e.model ? `Model ${esc(e.model)}` : ''}${e.inTok ? ` · ${e.inTok} input / ${e.outTok} output tokens` : ''} · data read ${esc(new Date(e.t).toLocaleTimeString('en-IE'))}</p></div>
     </details>`).join('') : '<div class="empty">No questions yet. Type one above and press Ask.</div>';
+}
+
+// Result of the automatic hours check, shown at the top of each saved answer.
+function checkBox(e) {
+  if (!e.computed) return '';                      // answers saved before the check existed
+  const c = checkAnswerHours(e.a, e.computed);
+  if (c.issues.length) return `<div class="check bad"><strong>⚠ Automatic check: the AI's hours differ from the page's computed result.</strong> Use the page's figures.<ul>${c.issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`;
+  if (c.checked) return `<div class="check ok">✓ Automatic check: all ${c.checked} hour figures in this answer's tables match the page's computed result.</div>`;
+  return '';
 }
 
 async function ask(question) {
@@ -293,8 +303,12 @@ async function ask(question) {
     st.className = '';
     if (r.error) { st.textContent = 'Could not get an explanation: ' + r.error + '. The cards and tables above are still the policy result computed in this page.'; return; }
     const h = loadHistory();
+    const ok = s.res.units.filter(u => !u.error);
     h.unshift({q: question, a: r.answer, t: new Date().toISOString(), model: r.model,
-               inTok: r.usage?.input_tokens, outTok: r.usage?.output_tokens});
+               inTok: r.usage?.input_tokens, outTok: r.usage?.output_tokens,
+               snapshot: s.data.snapshot?.id,
+               // the hours the page computed for THIS question, so the check never uses later live data
+               computed: {pool: s.res.pool, hours: Object.fromEntries(ok.map(u => [u.unit, u.hours]))}});
     saveHistory(h);
     renderHistory(true);
     document.getElementById('question').value = '';

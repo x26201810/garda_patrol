@@ -254,21 +254,106 @@ function applyPolicy(sheetRows, summary, live, now = new Date()) {
 }
 
 // ---- data loading --------------------------------------------------------------
+// Test mode: ?snapshot=<id> loads a frozen copy of one live reading (data/snapshots/<id>.json)
+// instead of fetching the Sheet and live sources, so every load computes the same hours.
+function snapshotId() {
+  try {
+    const id = new URLSearchParams(location.search).get('snapshot');
+    return id && /^[\w-]{1,40}$/.test(id) ? id : null;
+  } catch (e) { return null; }
+}
+
 async function loadAll() {
   const bust = 't=' + Date.now();
+  const snap = snapshotId();
+  if (snap) {
+    const S = await fetch(`data/snapshots/${snap}.json?${bust}`).then(r => {
+      if (!r.ok) throw new Error(`snapshot "${snap}" not found`);
+      return r.json();
+    });
+    return {sheet: S.sheet, summary: S.summary, live: S.live, sheetFetchedAt: S.captured_at,
+            now: new Date(S.captured_at), snapshot: {id: snap, captured_at: S.captured_at, note: S.note}};
+  }
   const [sheetText, summary, live] = await Promise.all([
     fetch(CONFIG.SHEET_CSV + '&' + bust).then(r => r.text()),
     fetch(CONFIG.SUMMARY + '?' + bust).then(r => r.json()),
     fetch(CONFIG.PROXY + '?action=live&' + bust).then(r => r.json()).catch(err => ({error: String(err), units: {}, sources: {}})),
   ]);
-  return {sheet: parseCSV(sheetText), summary, live, sheetFetchedAt: new Date().toISOString()};
+  return {sheet: parseCSV(sheetText), summary, live, sheetFetchedAt: new Date().toISOString(), now: new Date()};
+}
+
+// Ready-made hours table for the AI to quote, so it never has to round or re-derive hours.
+function hoursTable(result) {
+  const ok = result.units.filter(u => !u.error);
+  const total = ok.reduce((t, u) => t + (u.hours || 0), 0);
+  return {
+    instruction: 'Quote final_hours exactly as given. Never round exact_hours yourself: the policy rounds every city DOWN, ' +
+                 'then gives leftover hours one at a time in tie-break order (tiebreak_plus). total_final_hours always equals the pool unless unallocated_hours > 0.',
+    pool: result.pool, total_final_hours: total, unallocated_hours: result.pool - total,
+    tiebreak_order: result.tiebreak_order,
+    rows: ok.map(u => {
+      const down = u.exact != null ? Math.floor(u.exact + 1e-9) : u.hours;
+      return {city: u.label, level: u.level, minimum: u.min, maximum: u.max,
+              exact_hours: u.exact != null ? +u.exact.toFixed(2) : null, rounded_down: down,
+              tiebreak_plus: u.hours - down, final_hours: u.hours, fixed_at_minimum: !!u.fixed};
+    }),
+  };
+}
+
+// Automatic check of an AI answer: reads the hours in its Markdown tables and compares them with
+// the hours the page computed for the same question. computed = {pool, hours: {unit: n}}.
+// Prose is not read (too ambiguous), so only table figures are checked.
+function checkAnswerHours(answer, computed) {
+  const units = Object.keys(computed.hours);
+  const pageTotal = units.reduce((t, k) => t + computed.hours[k], 0);
+  const issues = new Set();
+  let checked = 0;
+  const clean = c => c.replace(/[*`_]/g, '').trim();
+  const num = c => { const m = clean(c).match(/-?\d[\d,]*(?:\.\d+)?/); return m ? parseFloat(m[0].replace(/,/g, '')) : null; };
+  const lines = String(answer || '').replace(/\r/g, '').split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*\|/.test(lines[i])) continue;
+    const block = [];
+    while (i < lines.length && /^\s*\|/.test(lines[i])) block.push(lines[i++]);
+    const rows = block.filter(r => !/^\s*\|?\s*:?-{2,}/.test(r))
+                      .map(r => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(clean));
+    const head = (rows.shift() || []).map(h => h.toLowerCase());
+    let hc = head.findIndex(h => /final hours/.test(h));
+    if (hc < 0) hc = head.findIndex(h => /hours/.test(h) &&
+      !/(exact|minimum|maximum|weight|share|round|tie|night|dark|guarantee|change|left|spare|unalloc)/.test(h));
+    if (hc < 0) continue;
+    let cc = head.findIndex(h => /city|unit|division/.test(h));
+    if (cc < 0) cc = 0;
+    const seen = {};
+    for (const r of rows) {
+      const city = (r[cc] || '').toLowerCase(), n = num(r[hc] || '');
+      if (n === null) continue;
+      if (/total/.test(city)) {
+        checked++;
+        if (n !== pageTotal) issues.add(`the answer's total is ${n} h; the page's total is ${pageTotal} h (pool ${computed.pool} h)`);
+        continue;
+      }
+      const unit = units.find(k => city.includes(k));
+      if (!unit) continue;
+      checked++;
+      seen[unit] = n;
+      if (n !== computed.hours[unit]) issues.add(`the answer gives ${r[cc]} ${n} h; the page computed ${computed.hours[unit]} h`);
+    }
+    if (units.every(k => k in seen)) {
+      const sum = units.reduce((t, k) => t + seen[k], 0);
+      if (sum !== pageTotal) issues.add(`the answer's city hours add up to ${sum} h; the page's total is ${pageTotal} h`);
+    }
+  }
+  return {checked, issues: [...issues]};
 }
 
 function contextFor(data, result) {
   const s = data.summary;
   return {
     policy: POLICY_TEXT,
-    today: new Date().toISOString(),
+    today: (data.now || new Date()).toISOString(),
+    test_mode: data.snapshot ? `SNAPSHOT: frozen test data captured ${data.snapshot.captured_at}, not live advice. Say so at the start.` : undefined,
+    hours_table: hoursTable(result),
     big_data: {
       meta: s.meta,
       units: s.units.map(u => ({unit: u.unit, label: u.label, demand_last4q: u.demand_last4q, share_last8q: u.share_last8q,
